@@ -95,39 +95,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         bus/can/can_all.h
         protocol/remote.c
         protocol/remote.h
-        dsp/LinkageSolution/linkage_solution.c
-        dsp/LinkageSolution/linkage_solution.h
-        dsp/LegLength/leg_length.c
-        dsp/LegLength/leg_length.h
-        dsp/State/state.c
-        dsp/State/state.h
-        dsp/LQR/lqr.c
-        dsp/LQR/lqr.h
-        application/mode/mode_control.c
-        application/mode/mode_control.h
-        dsp/ComprensiveControl/comprensive_control.c
-        dsp/ComprensiveControl/comprensive_control.h
         debug_test/uart_printf/uart_printf.c
         debug_test/uart_printf/uart_printf.h
-        dsp/TraceTracking/trace_tracking.c
-        dsp/TraceTracking/trace_tracking.h
-        dsp/big_jump/big_jump.c
-        dsp/big_jump/big_jump.h
-        dsp/FnSolve/fn_solve.c
-        dsp/FnSolve/fn_solve.h
-        dsp/climb/climb.c
-        dsp/climb/climb.h
-        dsp/self_save/self_save.c
-        dsp/self_save/self_save.h
-        dsp/Gimbal/gimbal.c
-        dsp/Gimbal/gimbal.h
-        dsp/ContrarySolve/contrary_solve.c
-        dsp/ContrarySolve/contrary_solve.h
-        dsp/CRClimb/CR_climb.c
-        dsp/CRClimb/CR_climb.h
-        dsp/fire/fire.c
-        dsp/fire/fire.h
-        protocol/i6x.c
         protocol/i6x.c
         protocol/i6x.h
         remote/i6xControl.c

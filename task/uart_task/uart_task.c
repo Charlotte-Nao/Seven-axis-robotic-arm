@@ -10,7 +10,6 @@
 
 #include "../../bsp/uart/uart.h"
 #include "../../bus/uart/uart_all.h"
-#include "../../debug_test/uart_printf/uart_printf.h"
 
 
 
@@ -34,17 +33,6 @@ void uart_task(void)
 
     for (;;)
     {
-        DM8009P_offset_test();
-        // gimbal_test();
-        // stir_test();
-        // lqr_test();
-        // osDelay(50);
-        // save_test();
-        // length_test();
-        // state_test();
-        // Fn_test();
-        // climb_test();
-
         osDelay(50U);
 
 
