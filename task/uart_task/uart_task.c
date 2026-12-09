@@ -10,6 +10,7 @@
 
 #include "../../bsp/uart/uart.h"
 #include "../../bus/uart/uart_all.h"
+#include "../../debug_test/uart_printf/uart_printf.h"
 
 
 
@@ -33,6 +34,7 @@ void uart_task(void)
 
     for (;;)
     {
+        motor_target_pos_test();
         osDelay(50U);
 
 

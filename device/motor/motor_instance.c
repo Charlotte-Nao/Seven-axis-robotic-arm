@@ -362,7 +362,133 @@ static struct motor_device mg4005e_stir = {
     .set_para = mg4005e_set_para,
 };
 
-static struct motor_device *const motor_list[] = {&m3508_l, &m3508_r, &dm8009p_lf, &dm_8009p_lb, &dm_8009p_rf, &dm_8009p_rb, &gm6020_yaw, &mg4005e_stir};
+// 七轴主控制器实例，J1/J2为DM4310P，J3~J7为DM3507，全部使用CAN1。
+static const dm4310_pid_config_t dm4310_joint_pid_config = {0};
+static const dm3507_pid_config_t dm3507_joint_pid_config = {0};
+
+static dm4310_data_t dm4310_j1_data = {
+    .pid_config = &dm4310_joint_pid_config,
+    .master_id = CAN_ARM_J1_FEEDBACK_ID,
+    .command_id = CAN_ARM_J1_COMMAND_ID,
+};
+
+static struct motor_device dm4310_j1 = {
+    .motor_name = "DM4310_J1", .motor_data = &dm4310_j1_data,
+    .init = dm4310_init,
+    .feedback_calculate = dm4310_feedback_calculate,
+    .send_enable_cmd = dm4310_enable, .send_disable_cmd = dm4310_disable,
+    .send_ctrl_cmd = dm4310_send_ctrl_cmd, .update = dm4310_update,
+    .set_target = dm4310_set_target, .set_trace = dm4310_set_trace,
+    .trace_update = dm4310_trace_update,
+    .get_status = dm4310_get_status, .set_para = dm4310_set_para,
+};
+
+static dm4310_data_t dm4310_j2_data = {
+    .pid_config = &dm4310_joint_pid_config,
+    .master_id = CAN_ARM_J2_FEEDBACK_ID,
+    .command_id = CAN_ARM_J2_COMMAND_ID,
+};
+
+static struct motor_device dm4310_j2 = {
+    .motor_name = "DM4310_J2", .motor_data = &dm4310_j2_data,
+    .init = dm4310_init,
+    .feedback_calculate = dm4310_feedback_calculate,
+    .send_enable_cmd = dm4310_enable, .send_disable_cmd = dm4310_disable,
+    .send_ctrl_cmd = dm4310_send_ctrl_cmd, .update = dm4310_update,
+    .set_target = dm4310_set_target, .set_trace = dm4310_set_trace,
+    .trace_update = dm4310_trace_update,
+    .get_status = dm4310_get_status, .set_para = dm4310_set_para,
+};
+
+static dm3507_data_t dm3507_j3_data = {
+    .pid_config = &dm3507_joint_pid_config,
+    .master_id = CAN_ARM_J3_FEEDBACK_ID,
+    .command_id = CAN_ARM_J3_COMMAND_ID,
+};
+
+static struct motor_device dm3507_j3 = {
+    .motor_name = "DM3507_J3", .motor_data = &dm3507_j3_data,
+    .init = dm3507_init,
+    .feedback_calculate = dm3507_feedback_calculate,
+    .send_enable_cmd = dm3507_enable, .send_disable_cmd = dm3507_disable,
+    .send_ctrl_cmd = dm3507_send_ctrl_cmd, .update = dm3507_update,
+    .set_target = dm3507_set_target, .set_trace = dm3507_set_trace,
+    .trace_update = dm3507_trace_update,
+    .get_status = dm3507_get_status, .set_para = dm3507_set_para,
+};
+
+static dm3507_data_t dm3507_j4_data = {
+    .pid_config = &dm3507_joint_pid_config,
+    .master_id = CAN_ARM_J4_FEEDBACK_ID,
+    .command_id = CAN_ARM_J4_COMMAND_ID,
+};
+
+static struct motor_device dm3507_j4 = {
+    .motor_name = "DM3507_J4", .motor_data = &dm3507_j4_data,
+    .init = dm3507_init,
+    .feedback_calculate = dm3507_feedback_calculate,
+    .send_enable_cmd = dm3507_enable, .send_disable_cmd = dm3507_disable,
+    .send_ctrl_cmd = dm3507_send_ctrl_cmd, .update = dm3507_update,
+    .set_target = dm3507_set_target, .set_trace = dm3507_set_trace,
+    .trace_update = dm3507_trace_update,
+    .get_status = dm3507_get_status, .set_para = dm3507_set_para,
+};
+
+static dm3507_data_t dm3507_j5_data = {
+    .pid_config = &dm3507_joint_pid_config,
+    .master_id = CAN_ARM_J5_FEEDBACK_ID,
+    .command_id = CAN_ARM_J5_COMMAND_ID,
+};
+
+static struct motor_device dm3507_j5 = {
+    .motor_name = "DM3507_J5", .motor_data = &dm3507_j5_data,
+    .init = dm3507_init,
+    .feedback_calculate = dm3507_feedback_calculate,
+    .send_enable_cmd = dm3507_enable, .send_disable_cmd = dm3507_disable,
+    .send_ctrl_cmd = dm3507_send_ctrl_cmd, .update = dm3507_update,
+    .set_target = dm3507_set_target, .set_trace = dm3507_set_trace,
+    .trace_update = dm3507_trace_update,
+    .get_status = dm3507_get_status, .set_para = dm3507_set_para,
+};
+
+static dm3507_data_t dm3507_j6_data = {
+    .pid_config = &dm3507_joint_pid_config,
+    .master_id = CAN_ARM_J6_FEEDBACK_ID,
+    .command_id = CAN_ARM_J6_COMMAND_ID,
+};
+
+static struct motor_device dm3507_j6 = {
+    .motor_name = "DM3507_J6", .motor_data = &dm3507_j6_data,
+    .init = dm3507_init,
+    .feedback_calculate = dm3507_feedback_calculate,
+    .send_enable_cmd = dm3507_enable, .send_disable_cmd = dm3507_disable,
+    .send_ctrl_cmd = dm3507_send_ctrl_cmd, .update = dm3507_update,
+    .set_target = dm3507_set_target, .set_trace = dm3507_set_trace,
+    .trace_update = dm3507_trace_update,
+    .get_status = dm3507_get_status, .set_para = dm3507_set_para,
+};
+
+static dm3507_data_t dm3507_j7_data = {
+    .pid_config = &dm3507_joint_pid_config,
+    .master_id = CAN_ARM_J7_FEEDBACK_ID,
+    .command_id = CAN_ARM_J7_COMMAND_ID,
+};
+
+static struct motor_device dm3507_j7 = {
+    .motor_name = "DM3507_J7", .motor_data = &dm3507_j7_data,
+    .init = dm3507_init,
+    .feedback_calculate = dm3507_feedback_calculate,
+    .send_enable_cmd = dm3507_enable, .send_disable_cmd = dm3507_disable,
+    .send_ctrl_cmd = dm3507_send_ctrl_cmd, .update = dm3507_update,
+    .set_target = dm3507_set_target, .set_trace = dm3507_set_trace,
+    .trace_update = dm3507_trace_update,
+    .get_status = dm3507_get_status, .set_para = dm3507_set_para,
+};
+
+static struct motor_device *const motor_list[] = {
+    &m3508_l, &m3508_r, &dm8009p_lf, &dm_8009p_lb, &dm_8009p_rf, &dm_8009p_rb, &gm6020_yaw, &mg4005e_stir,
+    &dm4310_j1, &dm4310_j2, &dm3507_j3, &dm3507_j4, &dm3507_j5, &dm3507_j6, &dm3507_j7
+};
 
 uint32_t motor_instance_count(void)
 {
@@ -389,6 +515,20 @@ void Motor_System_PowerOn_Init(void)
     gm6020_yaw.init(&gm6020_yaw, CAN_GM6020_YAW_ID, &hfdcan3, 0);
     mg4005e_stir.init(&mg4005e_stir, CAN_MG4005E_STIR_ID, &hfdcan3, 0);
 
+    dm4310_j1.init(&dm4310_j1, 0U, &hfdcan1, 0);
+    dm4310_j2.init(&dm4310_j2, 0U, &hfdcan1, 0);
+    dm3507_j3.init(&dm3507_j3, 0U, &hfdcan1, 0);
+    dm3507_j4.init(&dm3507_j4, 0U, &hfdcan1, 0);
+    dm3507_j5.init(&dm3507_j5, 0U, &hfdcan1, 0);
+    dm3507_j6.init(&dm3507_j6, 0U, &hfdcan1, 0);
+    dm3507_j7.init(&dm3507_j7, 0U, &hfdcan1, 0);
+    // 七轴3507按参考工程使用VMAX 50，其余量程沿用型号默认值。
+    dm3507_j3_data.v_max = 50.0f;
+    dm3507_j4_data.v_max = 50.0f;
+    dm3507_j5_data.v_max = 50.0f;
+    dm3507_j6_data.v_max = 50.0f;
+    dm3507_j7_data.v_max = 50.0f;
+
     m3508_l.send_disable_cmd(&m3508_l);
     m3508_r.send_disable_cmd(&m3508_r);
     dm8009p_lf.send_disable_cmd(&dm8009p_lf);
@@ -397,4 +537,11 @@ void Motor_System_PowerOn_Init(void)
     dm_8009p_rb.send_disable_cmd(&dm_8009p_rb);
     gm6020_yaw.send_disable_cmd(&gm6020_yaw);
     mg4005e_stir.send_disable_cmd(&mg4005e_stir);
+    dm4310_j1.send_disable_cmd(&dm4310_j1);
+    dm4310_j2.send_disable_cmd(&dm4310_j2);
+    dm3507_j3.send_disable_cmd(&dm3507_j3);
+    dm3507_j4.send_disable_cmd(&dm3507_j4);
+    dm3507_j5.send_disable_cmd(&dm3507_j5);
+    dm3507_j6.send_disable_cmd(&dm3507_j6);
+    dm3507_j7.send_disable_cmd(&dm3507_j7);
 }

@@ -56,10 +56,30 @@ typedef struct {
     volatile uint8_t imu_ready;
 } imu_data_t;
 
+#define ARM_MOTOR_NUM 7U
+
+// 七轴主控制器电机反馈，数组下标0~6对应J1~J7。
+typedef struct {
+    volatile float position_rad;
+    volatile float velocity_rad_s;
+    volatile float torque_nm;
+    volatile uint8_t can_id;
+    volatile uint8_t master_id;
+    volatile uint8_t mos_temperature;
+    volatile uint8_t rotor_temperature;
+    volatile uint8_t error;
+    volatile uint32_t update_tick;
+    volatile int8_t direction; // 电机正方向到模型的映射：+1/-1，0为待填写。
+    volatile float model_position_rad;
+    volatile float gravity_torque_nm;
+    volatile float target_torque_nm;
+} motor_data_t;
+
 typedef struct
 {
     imu_data_t imu_data;
     remote_data_t remote_data;
+    motor_data_t motor_data[ARM_MOTOR_NUM];
 } global_data_t;
 
 extern volatile global_data_t global_data;

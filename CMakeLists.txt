@@ -60,6 +60,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         device/motor/motor.h
         dsp/pid/pid.c
         dsp/pid/pid.h
+        dsp/gravity/gravity.c
+        dsp/gravity/gravity.h
         dsp/MahonyAHRS/MahonyAHRS.c
         device/BMI088/BMI088driver.c
         device/BMI088/BMI088Middleware.c

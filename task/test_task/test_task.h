@@ -5,6 +5,8 @@
 #ifndef DM_TEST_TASK_H
 #define DM_TEST_TASK_H
 
+void gravity_compensation_init(void);
+void gravity_compensation(void);
 void test_task(void);
 
 #endif //DM_TEST_TASK_H

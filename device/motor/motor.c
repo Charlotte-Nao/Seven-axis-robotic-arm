@@ -1291,9 +1291,13 @@ void dm3507_send_ctrl_cmd(struct motor_device *motor)
     uint16_t velocity;
     uint16_t torque;
     uint8_t frame[8];
+    uint32_t now;
     if (motor == NULL || motor->motor_data == NULL) { return; }
     data = motor->motor_data;
     if (data->enable_requested == 0U || data->enabled == 0U) { return; }
+    now = HAL_GetTick();
+    if ((uint32_t)(now - data->last_ctrl_cmd_tick) < DM3507_CONTROL_PERIOD_MS) { return; }
+    data->last_ctrl_cmd_tick = now;
     position = float_to_uint(0.0f, -data->p_max, data->p_max, 16U);
     velocity = float_to_uint(0.0f, -data->v_max, data->v_max, 12U);
     torque = float_to_uint(clamp_float(data->output_torque_nm, -3.0f, 3.0f), -data->t_max, data->t_max, 12U);
@@ -1324,6 +1328,8 @@ void dm3507_enable(struct motor_device *motor)
     pid_reset(&data->position_pid);
     pid_reset(&data->velocity_pid);
     data->last_update_tick = 0U;
+    data->target_torque_nm = 0.0f;
+    data->last_ctrl_cmd_tick = HAL_GetTick() - DM3507_CONTROL_PERIOD_MS;
     dm3507_send_special(motor, 0xFBU);
     dm3507_send_special(motor, 0xFCU);
     data->last_clear_cmd_tick = HAL_GetTick();
@@ -1346,6 +1352,8 @@ void dm3507_disable(struct motor_device *motor)
     pid_reset(&data->position_pid);
     pid_reset(&data->velocity_pid);
     data->last_update_tick = 0U;
+    data->target_torque_nm = 0.0f;
+    data->last_ctrl_cmd_tick = 0U;
     dm3507_send_special(motor, 0xFDU);
 }
 
@@ -1364,10 +1372,11 @@ void dm3507_update(struct motor_device *motor)
     uint32_t now;
     if (motor == NULL || motor->motor_data == NULL) { return; }
     data = motor->motor_data;
-    if (data->enable_requested == 0U) { return; }
+    if (data->enable_requested == 0U) { data->target_torque_nm = 0.0f; return; }
     if (motor->last_rx_tick == 0U || (HAL_GetTick() - motor->last_rx_tick) > MOTOR_OFFLINE_MS) {
         data->enabled = 0U;
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         data->trace.active = 0U;
         pid_reset(&data->position_pid);
         pid_reset(&data->velocity_pid);
@@ -1381,6 +1390,7 @@ void dm3507_update(struct motor_device *motor)
         data->target_velocity_rad_s = 0.0f;
         data->target_acceleration_rad_s2 = 0.0f;
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         pid_reset(&data->position_pid);
         pid_reset(&data->velocity_pid);
         data->last_update_tick = 0U;
@@ -1389,12 +1399,14 @@ void dm3507_update(struct motor_device *motor)
     }
     if (data->error >= 0x2U && data->error <= 0xEU) {
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         data->trace.active = 0U;
         if ((uint32_t)(now - data->last_clear_cmd_tick) >= 50U) { dm3507_send_special(motor, 0xFBU); data->last_clear_cmd_tick = now; }
         return;
     }
     if (data->error != 0x1U) {
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         data->trace.active = 0U;
         if ((uint32_t)(now - data->last_enable_cmd_tick) >= 20U) { dm3507_send_special(motor, 0xFCU); data->last_enable_cmd_tick = now; }
         return;
@@ -1410,7 +1422,7 @@ void dm3507_update(struct motor_device *motor)
     acc_torque_nm = data->target_acceleration_rad_s2 * data->rotational_inertia_kg_m2;
     gravity_torque_nm = 0.0f;
     friction_torque_nm = data->friction_torque;
-    feedforward_torque_nm = acc_torque_nm + gravity_torque_nm + friction_torque_nm;
+    feedforward_torque_nm = acc_torque_nm + gravity_torque_nm + friction_torque_nm + data->target_torque_nm;
     output_torque_nm += feedforward_torque_nm;
     data->output_torque_nm = clamp_float(output_torque_nm, -3.0f, 3.0f);
     dm3507_send_ctrl_cmd(motor);
@@ -1450,6 +1462,7 @@ void dm3507_set_trace(const struct motor_device *motor, float target_position_ra
     delta_position_rad = wrap_to_pi(target_position_rad - data->trace.start_position_rad);
     data->trace.delta_position_rad = delta_position_rad;
     data->trace.end_position_rad = data->trace.start_position_rad + delta_position_rad;
+    data->target_torque_nm = 0.0f;
     data->trace.duration_s = dm3507_trace_resolve_duration(delta_position_rad, duration_s);
     data->trace.position_ref_rad = data->trace.start_position_rad;
     data->trace.velocity_ref_rad_s = 0.0f;
@@ -1510,12 +1523,14 @@ void dm3507_trace_update(struct motor_device *motor)
     dm3507_trace_set_target(motor, trace->position_ref_rad, trace->velocity_ref_rad_s, trace->acceleration_ref_rad_s2);
 }
 
+// 参数顺序为目标位置、速度、加速度、目标力矩；省略第四参数时清零力矩前馈。
 void dm3507_set_target(const struct motor_device *motor, int para_num, ...)
 {
     dm3507_data_t *data;
     float target_position_rad;
     float target_velocity_rad_s;
     float target_acceleration_rad_s2;
+    float target_torque_nm = 0.0f;
     va_list arguments;
     if (motor == NULL || motor->motor_data == NULL) { return; }
     data = motor->motor_data;
@@ -1526,9 +1541,11 @@ void dm3507_set_target(const struct motor_device *motor, int para_num, ...)
     if (para_num >= 1) { target_position_rad = (float)va_arg(arguments, double); target_velocity_rad_s = 0.0f; target_acceleration_rad_s2 = 0.0f; }
     if (para_num >= 2) { target_velocity_rad_s = (float)va_arg(arguments, double); target_acceleration_rad_s2 = 0.0f; }
     if (para_num >= 3) { target_acceleration_rad_s2 = (float)va_arg(arguments, double); }
+    if (para_num >= 4) { target_torque_nm = (float)va_arg(arguments, double); }
     va_end(arguments);
     data->trace.active = 0U;
     dm3507_trace_set_target(motor, target_position_rad, target_velocity_rad_s, target_acceleration_rad_s2);
+    data->target_torque_nm = target_torque_nm;
 }
 
 void dm3507_get_status(const struct motor_device *motor, const char *which, void *value)
@@ -1546,6 +1563,8 @@ void dm3507_get_status(const struct motor_device *motor, const char *which, void
     else if (strcmp(which, "TARGET_POS") == 0) { *(float *)value = data->target_position_rad; }
     else if (strcmp(which, "TARGET_VEL") == 0) { *(float *)value = data->target_velocity_rad_s; }
     else if (strcmp(which, "TARGET_ACC") == 0) { *(float *)value = data->target_acceleration_rad_s2; }
+    else if (strcmp(which, "TARGET_TORQUE") == 0) { *(float *)value = data->target_torque_nm; }
+    else if (strcmp(which, "OUTPUT_TORQUE") == 0) { *(float *)value = data->output_torque_nm; }
 }
 
 void dm3507_set_para(const struct motor_device *motor, const char *which, const void *value)
@@ -1635,9 +1654,13 @@ void dm4310_send_ctrl_cmd(struct motor_device *motor)
     uint16_t velocity;
     uint16_t torque;
     uint8_t frame[8];
+    uint32_t now;
     if (motor == NULL || motor->motor_data == NULL) { return; }
     data = motor->motor_data;
     if (data->enable_requested == 0U || data->enabled == 0U) { return; }
+    now = HAL_GetTick();
+    if ((uint32_t)(now - data->last_ctrl_cmd_tick) < DM4310_CONTROL_PERIOD_MS) { return; }
+    data->last_ctrl_cmd_tick = now;
     position = float_to_uint(0.0f, -data->p_max, data->p_max, 16U);
     velocity = float_to_uint(0.0f, -data->v_max, data->v_max, 12U);
     torque = float_to_uint(clamp_float(data->output_torque_nm, -10.0f, 10.0f), -data->t_max, data->t_max, 12U);
@@ -1668,6 +1691,8 @@ void dm4310_enable(struct motor_device *motor)
     pid_reset(&data->position_pid);
     pid_reset(&data->velocity_pid);
     data->last_update_tick = 0U;
+    data->target_torque_nm = 0.0f;
+    data->last_ctrl_cmd_tick = HAL_GetTick() - DM4310_CONTROL_PERIOD_MS;
     dm4310_send_special(motor, 0xFBU);
     dm4310_send_special(motor, 0xFCU);
     data->last_clear_cmd_tick = HAL_GetTick();
@@ -1690,6 +1715,8 @@ void dm4310_disable(struct motor_device *motor)
     pid_reset(&data->position_pid);
     pid_reset(&data->velocity_pid);
     data->last_update_tick = 0U;
+    data->target_torque_nm = 0.0f;
+    data->last_ctrl_cmd_tick = 0U;
     dm4310_send_special(motor, 0xFDU);
 }
 
@@ -1708,10 +1735,11 @@ void dm4310_update(struct motor_device *motor)
     uint32_t now;
     if (motor == NULL || motor->motor_data == NULL) { return; }
     data = motor->motor_data;
-    if (data->enable_requested == 0U) { return; }
+    if (data->enable_requested == 0U) { data->target_torque_nm = 0.0f; return; }
     if (motor->last_rx_tick == 0U || (HAL_GetTick() - motor->last_rx_tick) > MOTOR_OFFLINE_MS) {
         data->enabled = 0U;
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         data->trace.active = 0U;
         pid_reset(&data->position_pid);
         pid_reset(&data->velocity_pid);
@@ -1725,6 +1753,7 @@ void dm4310_update(struct motor_device *motor)
         data->target_velocity_rad_s = 0.0f;
         data->target_acceleration_rad_s2 = 0.0f;
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         pid_reset(&data->position_pid);
         pid_reset(&data->velocity_pid);
         data->last_update_tick = 0U;
@@ -1733,12 +1762,14 @@ void dm4310_update(struct motor_device *motor)
     }
     if (data->error >= 0x8U && data->error <= 0xEU) {
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         data->trace.active = 0U;
         if ((uint32_t)(now - data->last_clear_cmd_tick) >= 50U) { dm4310_send_special(motor, 0xFBU); data->last_clear_cmd_tick = now; }
         return;
     }
     if (data->error != 0x1U) {
         data->output_torque_nm = 0.0f;
+        data->target_torque_nm = 0.0f;
         data->trace.active = 0U;
         if ((uint32_t)(now - data->last_enable_cmd_tick) >= 20U) { dm4310_send_special(motor, 0xFCU); data->last_enable_cmd_tick = now; }
         return;
@@ -1754,7 +1785,7 @@ void dm4310_update(struct motor_device *motor)
     acc_torque_nm = data->target_acceleration_rad_s2 * data->rotational_inertia_kg_m2;
     gravity_torque_nm = 0.0f;
     friction_torque_nm = data->friction_torque;
-    feedforward_torque_nm = acc_torque_nm + gravity_torque_nm + friction_torque_nm;
+    feedforward_torque_nm = acc_torque_nm + gravity_torque_nm + friction_torque_nm + data->target_torque_nm;
     output_torque_nm += feedforward_torque_nm;
     data->output_torque_nm = clamp_float(output_torque_nm, -10.0f, 10.0f);
     dm4310_send_ctrl_cmd(motor);
@@ -1794,6 +1825,7 @@ void dm4310_set_trace(const struct motor_device *motor, float target_position_ra
     delta_position_rad = wrap_to_pi(target_position_rad - data->trace.start_position_rad);
     data->trace.delta_position_rad = delta_position_rad;
     data->trace.end_position_rad = data->trace.start_position_rad + delta_position_rad;
+    data->target_torque_nm = 0.0f;
     data->trace.duration_s = dm4310_trace_resolve_duration(delta_position_rad, duration_s);
     data->trace.position_ref_rad = data->trace.start_position_rad;
     data->trace.velocity_ref_rad_s = 0.0f;
@@ -1854,12 +1886,14 @@ void dm4310_trace_update(struct motor_device *motor)
     dm4310_trace_set_target(motor, trace->position_ref_rad, trace->velocity_ref_rad_s, trace->acceleration_ref_rad_s2);
 }
 
+// 参数顺序为目标位置、速度、加速度、目标力矩；省略第四参数时清零力矩前馈。
 void dm4310_set_target(const struct motor_device *motor, int para_num, ...)
 {
     dm4310_data_t *data;
     float target_position_rad;
     float target_velocity_rad_s;
     float target_acceleration_rad_s2;
+    float target_torque_nm = 0.0f;
     va_list arguments;
     if (motor == NULL || motor->motor_data == NULL) { return; }
     data = motor->motor_data;
@@ -1870,9 +1904,11 @@ void dm4310_set_target(const struct motor_device *motor, int para_num, ...)
     if (para_num >= 1) { target_position_rad = (float)va_arg(arguments, double); target_velocity_rad_s = 0.0f; target_acceleration_rad_s2 = 0.0f; }
     if (para_num >= 2) { target_velocity_rad_s = (float)va_arg(arguments, double); target_acceleration_rad_s2 = 0.0f; }
     if (para_num >= 3) { target_acceleration_rad_s2 = (float)va_arg(arguments, double); }
+    if (para_num >= 4) { target_torque_nm = (float)va_arg(arguments, double); }
     va_end(arguments);
     data->trace.active = 0U;
     dm4310_trace_set_target(motor, target_position_rad, target_velocity_rad_s, target_acceleration_rad_s2);
+    data->target_torque_nm = target_torque_nm;
 }
 
 void dm4310_get_status(const struct motor_device *motor, const char *which, void *value)
@@ -1890,6 +1926,8 @@ void dm4310_get_status(const struct motor_device *motor, const char *which, void
     else if (strcmp(which, "TARGET_POS") == 0) { *(float *)value = data->target_position_rad; }
     else if (strcmp(which, "TARGET_VEL") == 0) { *(float *)value = data->target_velocity_rad_s; }
     else if (strcmp(which, "TARGET_ACC") == 0) { *(float *)value = data->target_acceleration_rad_s2; }
+    else if (strcmp(which, "TARGET_TORQUE") == 0) { *(float *)value = data->target_torque_nm; }
+    else if (strcmp(which, "OUTPUT_TORQUE") == 0) { *(float *)value = data->output_torque_nm; }
 }
 
 void dm4310_set_para(const struct motor_device *motor, const char *which, const void *value)

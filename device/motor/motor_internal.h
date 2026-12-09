@@ -31,11 +31,13 @@
 #define DM3507_V_MAX                            100.0f
 #define DM3507_T_MAX                            5.0f
 #define DM3507_TORQUE_LIMIT_NM                  3.0f
+#define DM3507_CONTROL_PERIOD_MS               4U
 #define DM3507_TRACE_MAX_ACCELERATION_RAD_S2    100.0f
 
 #define DM4310_P_MAX                            12.5f
 #define DM4310_V_MAX                            30.0f
 #define DM4310_T_MAX                            10.0f
+#define DM4310_CONTROL_PERIOD_MS               2U
 #define DM4310_TRACE_MAX_ACCELERATION_RAD_S2    30.0f
 
 #define DM8009P_P_MAX                           12.5f
@@ -195,6 +197,8 @@ typedef struct {
     uint32_t last_update_tick;
     uint32_t last_clear_cmd_tick;
     uint32_t last_enable_cmd_tick;
+    float target_torque_nm;
+    uint32_t last_ctrl_cmd_tick;
 } dm3507_data_t;
 
 typedef struct {
@@ -226,6 +230,8 @@ typedef struct {
     uint32_t last_update_tick;
     uint32_t last_clear_cmd_tick;
     uint32_t last_enable_cmd_tick;
+    float target_torque_nm;
+    uint32_t last_ctrl_cmd_tick;
 } dm4310_data_t;
 
 typedef struct {
