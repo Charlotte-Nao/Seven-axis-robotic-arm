@@ -7,6 +7,9 @@
 #include "cmsis_os2.h"
 #include "../../device/motor/motor.h"
 #include "../../dsp/gravity/gravity.h"
+#include "../../dsp/kinematics/kinematics.h"
+#include "../../protocol/arm_pose.h"
+#include "../../debug_test/uart_printf/uart_printf.h"
 
 static struct motor_device *gravity_motor[ARM_MOTOR_NUM];
 static const char *const gravity_motor_name[ARM_MOTOR_NUM] = {
@@ -39,6 +42,18 @@ void gravity_compensation(void)
     }
 }
 
+// 读取当前七轴反馈计算末端位姿，并只打印这一组末端数据。
+void forward_kinematics(void)
+{
+    if (forward_kinematics_calculate() == 1) { forward_kinematics_test(); }
+}
+
+// 一条完整串口目标触发一次逆解，七轴目标角写回全局变量。
+void inverse_kinematics(void)
+{
+    if (arm_pose_command_parse() == 1) { (void)inverse_kinematics_calculate(); }
+}
+
 void test_task(void)
 {
     osDelay(1000U);
@@ -49,6 +64,10 @@ void test_task(void)
     for (;;) {
         gravity_compensation_calculate();
         // gravity_compensation();
+        forward_kinematics();
+        inverse_kinematics();
+        motor_pos_test();
+        motor_target_pos_test();
         osDelay(1U);
     }
 }

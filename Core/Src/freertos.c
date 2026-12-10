@@ -67,7 +67,7 @@ const osThreadAttr_t usb_attributes = {
 osThreadId_t testHandle;
 const osThreadAttr_t test_attributes = {
   .name = "test",
-  .stack_size = 256 * 4,
+  .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityHigh,
 };
 /* Definitions for motor */

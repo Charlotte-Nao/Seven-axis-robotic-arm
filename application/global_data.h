@@ -73,13 +73,32 @@ typedef struct {
     volatile float model_position_rad;
     volatile float gravity_torque_nm;
     volatile float target_torque_nm;
+    volatile float target_position_rad; // 逆解得到的电机原生目标角，单位rad。
 } motor_data_t;
+
+// 末端相对base_link的位姿；姿态顺序与串口输入一致。
+typedef struct {
+    float x_mm;
+    float y_mm;
+    float z_mm;
+    float yaw_deg;
+    float pitch_deg;
+    float roll_deg;
+} arm_pose_t;
+
+typedef struct {
+    arm_pose_t end_pose;
+    arm_pose_t target_pose;
+    uint8_t forward_valid;
+    int8_t inverse_result; // 1成功，0未收敛/输入无效，-1方向待填写。
+} kinematics_data_t;
 
 typedef struct
 {
     imu_data_t imu_data;
     remote_data_t remote_data;
     motor_data_t motor_data[ARM_MOTOR_NUM];
+    kinematics_data_t kinematics_data;
 } global_data_t;
 
 extern volatile global_data_t global_data;

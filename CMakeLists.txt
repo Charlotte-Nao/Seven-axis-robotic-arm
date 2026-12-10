@@ -62,6 +62,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         dsp/pid/pid.h
         dsp/gravity/gravity.c
         dsp/gravity/gravity.h
+        dsp/kinematics/kinematics.c
+        dsp/kinematics/kinematics.h
         dsp/MahonyAHRS/MahonyAHRS.c
         device/BMI088/BMI088driver.c
         device/BMI088/BMI088Middleware.c
@@ -78,6 +80,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         bsp/usb/usb.h
         protocol/protocol.c
         protocol/protocol.h
+        protocol/arm_pose.c
+        protocol/arm_pose.h
         task/motor_task/motor_task.c
         task/motor_task/motor_task.h
         task/uart_task/uart_task.c

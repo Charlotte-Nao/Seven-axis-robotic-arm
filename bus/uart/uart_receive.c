@@ -5,12 +5,15 @@
 #include <stdint.h>
 #include "../../bsp/uart/uart.h"
 #include "../../protocol/remote.h"
+#include "../../protocol/arm_pose.h"
 #include "../../application/global_data.h"
 #include "cmsis_os2.h"
 #include "uart_receive.h"
 
 void uart1_recv_callback(struct uart_device *device,const uint8_t *data,uint16_t length)
 {
+    (void)device;
+    arm_pose_receive(data, length);
 }
 void uart7_recv_callback(struct uart_device *device,const uint8_t *data,uint16_t length)
 {

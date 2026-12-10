@@ -107,6 +107,52 @@ static void axis_rotation(float r[3][3], const float axis[3], float q)
     r[2][2] = t * z * z + c;
 }
 
+float arm_reach_bound(void)
+{
+    float length = 0.0f;
+    for (uint8_t i = 0U; i < ARM_MOTOR_NUM; ++i) {
+        length += sqrtf(K_ORIGIN[i][0] * K_ORIGIN[i][0] + K_ORIGIN[i][1] * K_ORIGIN[i][1] + K_ORIGIN[i][2] * K_ORIGIN[i][2]);
+    }
+    return length;
+}
+
+void arm_forward_calculate(const float q[ARM_MOTOR_NUM], float position[3], float rotation[3][3], float jacobian[6][ARM_MOTOR_NUM])
+{
+    static float joint_position[ARM_MOTOR_NUM][3], world_axis[ARM_MOTOR_NUM][3];
+    float local_rotation[3][3], joint_rotation[3][3], translated[3];
+
+    if (q == NULL || position == NULL || rotation == NULL) { return; }
+    for (uint8_t row = 0U; row < 3U; ++row) {
+        position[row] = 0.0f;
+        for (uint8_t col = 0U; col < 3U; ++col) {
+            rotation[row][col] = (row == col) ? 1.0f : 0.0f;
+        }
+    }
+    for (uint8_t i = 0U; i < ARM_MOTOR_NUM; ++i) {
+        matrix_vector(translated, rotation, K_ORIGIN[i]);
+        for (uint8_t k = 0U; k < 3U; ++k) {
+            joint_position[i][k] = position[k] + translated[k];
+        }
+        rpy_rotation(local_rotation, K_RPY[i]);
+        matrix_multiply(joint_rotation, rotation, local_rotation);
+        matrix_vector(world_axis[i], joint_rotation, K_AXIS[i]);
+        axis_rotation(local_rotation, K_AXIS[i], q[i]);
+        matrix_multiply(rotation, joint_rotation, local_rotation);
+        for (uint8_t k = 0U; k < 3U; ++k) { position[k] = joint_position[i][k]; }
+    }
+    if (jacobian != NULL) {
+        for (uint8_t i = 0U; i < ARM_MOTOR_NUM; ++i) {
+            float x = position[0] - joint_position[i][0];
+            float y = position[1] - joint_position[i][1];
+            float z = position[2] - joint_position[i][2];
+            jacobian[0][i] = world_axis[i][1] * z - world_axis[i][2] * y;
+            jacobian[1][i] = world_axis[i][2] * x - world_axis[i][0] * z;
+            jacobian[2][i] = world_axis[i][0] * y - world_axis[i][1] * x;
+            for (uint8_t k = 0U; k < 3U; ++k) { jacobian[k + 3U][i] = world_axis[i][k]; }
+        }
+    }
+}
+
 void gravity_calculate(const float q[ARM_MOTOR_NUM], float tau[ARM_MOTOR_NUM])
 {
     float rotation[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
